@@ -1,0 +1,220 @@
+{
+  "_status": "UNTUNED initial guesses. tools/balance tunes these. Never quote a balance result that the harness did not produce.",
+  "_units": "cash in $k; time in weeks; price in $; rates as fractions",
+  "match": {
+    "quarters": 4,
+    "weeks_per_quarter": 6,
+    "week_seconds": 60,
+    "first_game_week_seconds": 90,
+    "earnings_call_seconds": 120,
+    "vote_seconds": 60,
+    "min_players": 4,
+    "max_players": 8,
+    "short_sellers_default": 1,
+    "short_sellers_option_at_7_plus": 2,
+    "max_actions_per_week": 2,
+    "zero_short_seller_chance": 0.0
+  },
+  "company": {
+    "start_cash": 2000,
+    "shares_outstanding": 100,
+    "start_price": 100,
+    "target_multiplier": 1.15,
+    "emergency_loan_rate_per_week": 0.03,
+    "emergency_loan_price_hit": 0.04
+  },
+  "price": {
+    "k_earnings": 0.6,
+    "k_guidance": 0.25,
+    "consensus_noise_sd": 0.08,
+    "audit_hit_first": 0.015,
+    "audit_hit_step": 0.01,
+    "firing_hit": 0.05,
+    "clean_restatement_bonus": 0.08,
+    "analyst_note_move": 0.01,
+    "event_shock_sd": 0.03
+  },
+  "audit": {
+    "cash_cost_first": 60,
+    "cash_cost_step": 40,
+    "freeze_rest_of_week": true,
+    "max_per_department_per_quarter": 1,
+    "analyst_budget_per_quarter": 80,
+    "log_window_quarters": 2
+  },
+  "autopilot": {
+    "efficiency": 0.6,
+    "bot_temperature": 1.5
+  },
+  "mining": {
+    "sites": 3,
+    "grade_start_range": [
+      0.4,
+      0.9
+    ],
+    "grade_drift_sd_per_quarter": 0.12,
+    "survey_error_sd": 0.1,
+    "survey_cost": 20,
+    "max_extraction_per_week": 40,
+    "extraction_cost_per_ton": 1.0,
+    "action_delay_weeks": 1
+  },
+  "smelting": {
+    "slots": 3,
+    "start_smelters": 1,
+    "build_cost": 400,
+    "build_delay_weeks": 3,
+    "capacity_ore_per_week": 50,
+    "base_efficiency": 0.7,
+    "efficiency_error_sd": 0.08,
+    "breakdown_risk_per_week_base": 0.02,
+    "breakdown_risk_growth_per_week_unmaintained": 0.015,
+    "maintenance_cost": 30,
+    "maintenance_downtime_weeks": 1,
+    "coal_per_ton_steel": 0.5
+  },
+  "logistics": {
+    "rail_links": 5,
+    "link_capacity_per_week": 60,
+    "delay_forecast_error_sd": 0.15,
+    "rail_car_cost": 80,
+    "rail_car_capacity": 15,
+    "warehouse_cost": 300,
+    "warehouse_capacity": 200,
+    "storage_cost_per_ton_per_week": 0.2,
+    "action_delay_weeks": 1
+  },
+  "works": {
+    "machines_per_steel": 0.25,
+    "capacity_steel_per_week": 30,
+    "upgrade_cost": [
+      500,
+      900
+    ],
+    "upgrade_capacity_bonus": [
+      15,
+      30
+    ],
+    "upgrade_delay_weeks": 2
+  },
+  "sales": {
+    "contracts_offered_per_week": [
+      1,
+      3
+    ],
+    "steel_spot_price": 12,
+    "machine_spot_price": 70,
+    "spot_price_sd": 0.1,
+    "contract_premium_range": [
+      0.1,
+      0.35
+    ],
+    "penalty_clause_chance": 0.35,
+    "penalty_range_of_value": [
+      0.3,
+      1.2
+    ],
+    "contract_length_weeks": [
+      2,
+      6
+    ]
+  },
+  "treasury": {
+    "loan_rate_per_quarter": 0.04,
+    "balloon_loan_rate_per_quarter": 0.015,
+    "balloon_due_quarter": 4,
+    "buyback_price_support_per_100k": 0.004,
+    "cashflow_forecast_error_sd": 0.12
+  },
+  "procurement": {
+    "coal_spot_start": 6,
+    "coal_spot_sd_per_week": 0.08,
+    "forward_weeks": [
+      2,
+      6
+    ],
+    "forecast_error_sd": 0.1
+  },
+  "investor_relations": {
+    "consensus_error_seen_sd": 0.05,
+    "guidance_options": [
+      "conservative",
+      "in_line",
+      "bold"
+    ],
+    "roadshow_cost": 50,
+    "roadshow_price_lift": 0.01
+  },
+  "rnd": {
+    "projects": [
+      {
+        "id": "yield",
+        "cost": 300,
+        "weeks": 6,
+        "success": 0.6,
+        "effect": "smelting.base_efficiency +0.08"
+      },
+      {
+        "id": "automation",
+        "cost": 500,
+        "weeks": 10,
+        "success": 0.5,
+        "effect": "works capacity +20"
+      },
+      {
+        "id": "quality",
+        "cost": 200,
+        "weeks": 4,
+        "success": 0.7,
+        "effect": "contract premium +0.05"
+      }
+    ],
+    "success_error_seen_sd": 0.1
+  },
+  "events": {
+    "per_quarter": 1,
+    "draw_week": 3,
+    "deck": [
+      "coal_spike",
+      "rail_strike",
+      "steel_boom",
+      "rival_recall",
+      "rumour",
+      "quiet_quarter"
+    ]
+  },
+  "balance_targets": {
+    "_note": "Targets for tools/balance. Not results.",
+    "honest_only_win_rate": [
+      0.8,
+      0.9
+    ],
+    "one_short_seller_team_win_rate": [
+      0.42,
+      0.58
+    ],
+    "detection_rate_5p": [
+      0.35,
+      0.55
+    ],
+    "decided_before_q4_max": 0.25
+  },
+  "executive_bonus": {
+    "enabled": true,
+    "affects_win": false
+  },
+  "difficulty_presets": {
+    "trusting": {
+      "audit.log_window_quarters": 4,
+      "noise_scale": 0.7
+    },
+    "normal": {
+      "audit.log_window_quarters": 2,
+      "noise_scale": 1.0
+    },
+    "paranoid": {
+      "audit.log_window_quarters": 1,
+      "noise_scale": 1.3
+    }
+  }
+}
