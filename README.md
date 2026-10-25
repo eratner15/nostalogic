@@ -21,11 +21,32 @@ Browser first, Steam after.
 | `art/CODEX_PROMPT.md` | The Codex task: make and review the art (`MODE=PROBE` or `MODE=FULL`) |
 | `art/LOCAL_SESSION_PROMPT.md` | Paste into a local Claude Code session; it calls Codex for you |
 
+## The agent team (`.claude/agents/`)
+
+| Agent | Owns | Edits code? |
+|---|---|---|
+| `sim-engineer` | `packages/sim`: rules, engine, determinism | yes |
+| `balance-tuner` | `packages/bots`, `tools/balance`, `config/balance.json` | yes |
+| `server-engineer` | `packages/protocol`, `apps/worker`, the privacy test | yes |
+| `client-engineer` | `apps/web`: screens, copy, accessibility, the reveal | yes |
+| `art-director` | Art review and integration; asks Codex for redos | art only |
+| `fun-critic` | Plays bot matches, writes `docs/CRITIQUE.md` | no |
+| `qa-auditor` | Privacy, truth rules, gates, security; writes `docs/QA_REPORT.md` | no |
+
+Commands (type them in Claude Code inside this repo):
+- `/art probe`, then `/art full`: make the art with Codex.
+- `/build`: the one-shot v1 build. The lead runs the agents in phases and in parallel where safe.
+- `/improve [focus]`: one loop of critique + balance + QA, then fixes to the top 5 items.
+
+`.claude/settings.json` pre-approves the routine commands and always asks before
+`wrangler deploy`, `wrangler secret` and `git push`.
+
 ## Order of work
 
 1. Evan: pick the final name (see `docs/RESEARCH.md`).
 2. Evan: in a local Claude Code session, paste `art/LOCAL_SESSION_PROMPT.md` (it calls Codex). Approve the 3-image style probe, then the full run.
 3. Optional but cheap: one paper playtest evening (`docs/PLAYTEST.md`).
-4. Claude Code: run `BUILD_PROMPT.md` in a new session on this repository.
-5. Evan: playtest, then say "deploy it".
-6. Steam: follow `docs/STEAM.md`.
+4. Claude Code: type `/build` in this repository.
+5. After playtests: `/improve`, as often as needed.
+6. Evan: say "deploy it" (the game goes to https://ratlinks.com/short/).
+7. Steam: follow `docs/STEAM.md`.

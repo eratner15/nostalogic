@@ -1,6 +1,8 @@
 # One-shot build prompt — Short Position v1 (browser)
 
-Paste everything below the line into a new Claude Code session that has this repository.
+**Preferred:** open Claude Code in this repository and type `/build`. That runs the same build
+with the agent team in `.claude/agents/` (see `README.md`). Use the text below only for a
+session without the agents: paste everything below the line.
 
 ---
 
