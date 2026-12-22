@@ -1,7 +1,7 @@
 /** Readership rules: medians, seasons, gaps, and a refresh that stops at a rate limit. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { monthAt, seasonOf, stanceOf, summarize } from "../src/lib/demand";
+import { historyStart, monthAt, seasonOf, stanceOf, summarize } from "../src/lib/demand";
 import { fetchMonthly, lastFullMonth, refreshDemand } from "./demand";
 import { movedPage } from "./index";
 import { getRevivalReadinessScore, modelYear } from "../src/lib/scoring";
@@ -21,6 +21,17 @@ test("a gap in the last 24 months gives no reading, never a fall", () => {
   views[23] = null;
   assert.equal(summarize(row(views)), null);
   assert.equal(summarize(undefined), null);
+});
+
+test("a renamed article starts its history after the jump, and a recent rename gives no reading", () => {
+  const old = [...flat(40, 50), ...flat(40, 5000)];
+  assert.equal(historyStart(old), 40);
+  assert.equal(summarize(row(old))?.change, 0);
+  assert.equal(summarize(row([...flat(60, 5000), ...flat(10, 40)])), null);   // moved away ten months ago
+  assert.equal(historyStart([...flat(5, null as unknown as number), ...flat(30, 10)]), 5);
+  const viral = flat(60, 100);
+  viral[30] = 90_000;
+  assert.equal(historyStart(viral), 0);
 });
 
 test("a season needs the same month to lead at least three of four years", () => {

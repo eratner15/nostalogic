@@ -12,10 +12,10 @@ import { MONTHS, moved, percent, STANCE } from "@/lib/demand";
 import { cn } from "@/lib/utils";
 
 /** The case against, worst first, from the scored inputs and the readership. */
-function concerns(v: Verdict): string[] {
+function concerns(v: Verdict, tide: number): string[] {
   const { property: p, demand: d } = v;
   const out: string[] = [];
-  if (v.stance === "leaving") out.push(`Readership in a typical month is ${moved(d!.change)} on the year before.`);
+  if (d && d.change <= -0.1 && (1 + d.change) / (1 + tide) <= 0.9) out.push(`Readership in a typical month is ${moved(d.change)} on the year before.`);
   if (d?.season) out.push(`Interest returns every ${MONTHS[d.season - 1]} and fades. Plan for a season, or explain what sells it in the other months.`);
   if (p.rightsComplexity >= 60) out.push("We expect the rights to be hard to assemble. Clear the chain of title first.");
   else if (p.rightsComplexity >= 40) out.push("We expect some rights work, with more than one party to satisfy.");
@@ -110,7 +110,7 @@ function VerdictContent() {
         </div>
         <div>
           <h2 className="display text-2xl">The case against</h2>
-          <ul className="mt-4 space-y-3 leading-7 text-foreground">{concerns(v).map((s) => <li key={s} className="border-l-2 border-destructive pl-4">{s}</li>)}</ul>
+          <ul className="mt-4 space-y-3 leading-7 text-foreground">{concerns(v, tide ?? 0).map((s) => <li key={s} className="border-l-2 border-destructive pl-4">{s}</li>)}</ul>
         </div>
       </section>
 
@@ -129,8 +129,8 @@ function VerdictContent() {
           <h2 className="display text-2xl">{better.length ? "Look at these first" : "What else is there?"}</h2>
           <p className="mt-4 text-sm leading-6 text-muted-foreground">
             {better.length
-              ? `Also ${p.category === "TV" ? "TV" : p.category.toLowerCase()}, with a better score and no more risk.`
-              : `No other ${p.category === "TV" ? "TV" : p.category.toLowerCase()} property here beats it on score without adding risk.`}
+              ? "Same category, a better score, and no more risk."
+              : "Nothing here in the same category beats it on score without adding risk."}
           </p>
           <div className="mt-2">{better.map((o) => <VerdictRow key={o.property.id} v={o} />)}</div>
         </div>

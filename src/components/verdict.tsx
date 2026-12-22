@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, Search } from "lucide-react";
 import { scoreBand } from "@/components/brand";
 import type { Verdict } from "@/hooks/use-demand";
-import { monthAt, monthName, percent, type DemandRow } from "@/lib/demand";
+import { historyStart, monthAt, monthName, percent, type DemandRow } from "@/lib/demand";
 import { cn } from "@/lib/utils";
 import type { PropertyScore } from "@/services/property-data";
 
@@ -82,31 +82,33 @@ export function VerdictRow({ v }: { v: Verdict }) {
 
 const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
 
-/** Monthly readers since 2015. Point at the chart, or use the arrow keys, to read a month. */
+/** Monthly readers, from 2015 where the count allows. Point at the chart, or use the arrow keys, to read a month. */
 export function DemandChart({ row, name }: { row: DemandRow; name: string }) {
-  const { views } = row;
+  // Months before a rename or a gap belong to another count, so they are left out.
+  const start = historyStart(row.views);
+  const views = row.views.slice(start) as number[];
+  const month = (i: number) => monthAt(start + i);
   const [at, setAt] = useState<number | null>(null);
   const W = 720, H = 270, TOP = 14, BOTTOM = 32;
-  const max = Math.max(...views.map((v) => v ?? 0), 1);
+  const max = Math.max(...views, 1);
   const x = (i: number) => (i / (views.length - 1)) * W;
   const y = (v: number) => TOP + (1 - v / max) * (H - TOP - BOTTOM);
-  // A gap breaks the line. It is never drawn as zero.
-  const path = views.map((v, i) => (v === null ? "" : `${views[i - 1] == null ? "M" : "L"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`)).join("");
+  const path = views.map((v, i) => (`${i ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`)).join("");
   const peak = views.indexOf(max);
   const shown = at ?? peak;
-  const years = views.map((_, i) => i).filter((i) => monthAt(i).endsWith("-01") && Number(monthAt(i).slice(0, 4)) % 2 === 0);
+  const years = views.map((_, i) => i).filter((i) => month(i).endsWith("-01") && Number(month(i).slice(0, 4)) % 2 === 0);
   const yearAgo = views.length - 12;
   return (
     <figure>
       <figcaption className="mb-3 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 text-sm">
         <span className="text-muted-foreground">Wikipedia readers per month</span>
         <span className="text-foreground" aria-live="polite">
-          {at === null && "Highest: "}{monthName(monthAt(shown))}, <span className="font-mono tabular-nums">{views[shown] === null ? "no reading" : views[shown]!.toLocaleString("en-US")}</span>
+          {at === null && "Highest: "}{monthName(month(shown))}, <span className="font-mono tabular-nums">{views[shown].toLocaleString("en-US")}</span>
         </span>
       </figcaption>
       <svg
         viewBox={`0 0 ${W} ${H}`} className="w-full touch-pan-y rounded" role="img" tabIndex={0}
-        aria-label={`${name}: monthly Wikipedia readers from July 2015 to ${monthName(row.asOf)}. The highest month is ${monthName(monthAt(peak))} with ${max.toLocaleString("en-US")}.`}
+        aria-label={`${name}: monthly Wikipedia readers from ${monthName(month(0))} to ${monthName(row.asOf)}. The highest month is ${monthName(month(peak))} with ${max.toLocaleString("en-US")}.`}
         onPointerMove={(e) => { const b = e.currentTarget.getBoundingClientRect(); setAt(Math.max(0, Math.min(views.length - 1, Math.round(((e.clientX - b.left) / b.width) * (views.length - 1))))); }}
         onPointerLeave={() => setAt(null)} onBlur={() => setAt(null)}
         onKeyDown={(e) => { const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (step) { e.preventDefault(); setAt(Math.max(0, Math.min(views.length - 1, shown + step))); } }}
@@ -118,11 +120,11 @@ export function DemandChart({ row, name }: { row: DemandRow; name: string }) {
             {t > 0 && <text x="2" y={y(max * t)} dy="1.1em" className="fill-muted-foreground text-[24px] md:text-[12px]">{compact.format(max * t)}</text>}
           </g>
         ))}
-        {years.map((i) => <text key={i} x={x(i)} y={H - 6} className={cn("fill-muted-foreground text-[24px] md:text-[12px]", Number(monthAt(i).slice(0, 4)) % 4 && "hidden md:block")} textAnchor="middle">{monthAt(i).slice(0, 4)}</text>)}
+        {years.map((i) => <text key={i} x={x(i)} y={H - 6} className={cn("fill-muted-foreground text-[24px] md:text-[12px]", Number(month(i).slice(0, 4)) % 4 && "hidden md:block")} textAnchor="middle">{month(i).slice(0, 4)}</text>)}
         <path d={path} fill="none" className="stroke-primary" strokeWidth="1.75" strokeLinejoin="round" />
-        {views[shown] !== null && <circle cx={x(shown)} cy={y(views[shown]!)} r="4" className="fill-primary stroke-background" strokeWidth="2" />}
+        <circle cx={x(shown)} cy={y(views[shown])} r="4" className="fill-primary stroke-background" strokeWidth="2" />
       </svg>
-      <p className="mt-2 text-xs text-muted-foreground">The shaded band is the last 12 months. Source: Wikimedia pageviews for the English article &ldquo;{row.title}&rdquo;.</p>
+      <p className="mt-2 text-xs text-muted-foreground">The shaded band is the last 12 months. Source: Wikimedia pageviews for the English article &ldquo;{row.title}&rdquo;.{start > 0 && ` It starts in ${monthName(month(0))}: earlier months are missing, or were probably counted under another article name.`}</p>
     </figure>
   );
 }

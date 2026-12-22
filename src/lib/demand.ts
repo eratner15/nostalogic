@@ -37,22 +37,42 @@ export function median(values: number[]): number {
   return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
 }
 
+/**
+ * Where the current article's own history begins. When Wikipedia renames an
+ * article, its old readers stay under the old name, so the count jumps (or
+ * collapses) more than five-fold and stays there. That is not an audience.
+ * History starts after the last such break and after the last missing month.
+ */
+export function historyStart(views: (number | null)[]): number {
+  let start = views.lastIndexOf(null) + 1;
+  for (let i = start + 6; i <= views.length - 6; i++) {
+    const before = Math.log(Math.max(1, median(views.slice(i - 6, i) as number[])));
+    const after = Math.log(Math.max(1, median(views.slice(i, i + 6) as number[])));
+    if (Math.abs(after - before) < Math.log(5)) continue;
+    // The break is the month that is closer to the new level, right after one closer to the old.
+    const isNew = (v: number | null) => Math.abs(Math.log(Math.max(1, v ?? 1)) - after) < Math.abs(Math.log(Math.max(1, v ?? 1)) - before);
+    if (isNew(views[i]) && !isNew(views[i - 1])) start = i;
+  }
+  return start;
+}
+
 /** Null unless the last 24 months are complete: a gap is never read as a fall. */
 export function summarize(row: DemandRow | undefined): DemandSummary | null {
-  if (!row || row.views.length < 24) return null;
-  const last24 = row.views.slice(-24);
-  if (last24.some((v) => v === null)) return null;
-  const prior = median(last24.slice(0, 12) as number[]);
-  const typical = median(last24.slice(12) as number[]);
+  if (!row) return null;
+  const start = historyStart(row.views);
+  const views = row.views.slice(start) as number[];
+  if (views.length < 24) return null;
+  const last24 = views.slice(-24);
+  const prior = median(last24.slice(0, 12));
+  const typical = median(last24.slice(12));
   if (prior <= 0) return null;
-  let best = 0;
-  row.views.forEach((v, i) => { if ((v ?? -1) > (row.views[best] ?? -1)) best = i; });
+  const best = views.indexOf(Math.max(...views));
   return {
     asOf: row.asOf,
     typical: Math.round(typical),
     change: typical / prior - 1,
-    peak: { month: monthAt(best), views: row.views[best] ?? 0 },
-    season: seasonOf(row.views),
+    peak: { month: monthAt(start + best), views: views[best] },
+    season: seasonOf(row.views.map((v, i) => (i < start ? null : v))),
   };
 }
 
