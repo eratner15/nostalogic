@@ -88,10 +88,10 @@ export function stanceOf(score: number, change: number, tide = 0): Stance {
 }
 
 export const STANCE: Record<Stance, { title: string; line: string }> = {
-  agree: { title: "The score and the audience agree.", line: "It scores well, and more people look it up than a year ago." },
+  agree: { title: "The score and the audience agree.", line: "It scores well, and it is keeping or gaining readers better than most of the library." },
   leaving: { title: "The score likes it. The audience is leaving.", line: "Find out why readers are falling away before you spend." },
-  overlooked: { title: "The score may be missing this one.", line: "It scores low, but its audience is growing." },
-  flat: { title: "A good score, and a steady audience.", line: "Interest is holding. It is not building yet." },
+  overlooked: { title: "The score may be missing this one.", line: "It scores low, but its audience is growing against the trend." },
+  flat: { title: "A good score, and an ordinary audience.", line: "Its readership is moving with the rest of the library, up or down." },
   quiet: { title: "Nothing here argues for a revival yet.", line: "The score is low, and the audience is not growing enough to challenge it." },
 };
 

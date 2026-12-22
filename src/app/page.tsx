@@ -7,7 +7,7 @@ import { useVerdicts, type Verdict } from "@/hooks/use-demand";
 import { MONTHS, monthName, moved, STANCE, type Stance } from "@/lib/demand";
 
 const lists: { stance: Stance; title: string; text: string; sort: 1 | -1 }[] = [
-  { stance: "agree", title: "Score and audience agree", text: "Good scores with a growing audience. Start here.", sort: -1 },
+  { stance: "agree", title: "Score and audience agree", text: "Good scores that hold or gain readers. Start here.", sort: -1 },
   { stance: "overlooked", title: "Growing, and overlooked", text: "Low scores that the audience is arguing with.", sort: -1 },
   { stance: "leaving", title: "Good score, shrinking audience", text: "Ask why before you option one of these.", sort: 1 },
 ];
