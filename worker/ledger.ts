@@ -8,6 +8,7 @@ import {
   type Outcome, type Snapshot,
 } from "./scoring";
 import { signalSummaries, type SignalEnv } from "./signals";
+import { modelYear } from "../src/lib/scoring";
 
 type PropRow = { id: string; name: string; year: number; social_buzz: number; modern_relevance: number; rubric_version: string };
 
@@ -58,7 +59,7 @@ export async function snapshotScores(env: SignalEnv, now: Date) {
            (property_id, week, score, social_buzz, modern_relevance, window_alignment, rubric_version)
          VALUES ${chunk.map(() => "(?, ?, ?, ?, ?, ?, ?)").join(", ")}`,
       ).bind(...chunk.flatMap((p) => [p.id, week, readiness(p, now), p.social_buzz, p.modern_relevance,
-        windowAlignment(p.year, now.getUTCFullYear()), p.rubric_version])),
+        windowAlignment(p.year, modelYear(now)), p.rubric_version])),
     );
   }
   if (!stmts.length) return { week, written: 0, properties: 0 };

@@ -4,7 +4,7 @@
  *
  * Two-layer design, per the original spec's standing rule: the deterministic
  * Revival Readiness Score always works with no API key, and the Claude
- * features (the Prophet search agent, Remix Lab deep pitches) fail closed to a
+ * features (the Prophet search agent, Remix) fail closed to a
  * clear "not configured" response when ANTHROPIC_API_KEY is absent rather than
  * breaking the page.
  */
@@ -16,11 +16,13 @@ import { agentApi, type AgentEnv } from "./agent-api";
 import { loadTrackRecord, scoreHistory, weeklyLedger } from "./ledger";
 import { mondayOf } from "./scoring";
 import { runSignals, yesterday } from "./signals";
+import { loadDemand, refreshDemand } from "./demand";
 import { runStudio } from "./studio/pipeline";
 import { STUDIO_FORMATS, type Sizzle, type StudioEvent, type StudioPackage, type StudioStep } from "../src/lib/studio";
 import { deleteMedia, renderToMedia, type ImageEnv } from "./studio/images";
 import { shareCard, shareTags } from "./studio/share";
 import { sameOriginJson } from "./http";
+import { isTrendsPath, trendsRoute } from "./trends";
 
 type Env = AgentEnv & ImageEnv & {
   DB: D1Database;
@@ -89,6 +91,13 @@ app.get("/properties/:id", async (c) => {
   return c.json(property);
 });
 
+/** Monthly readership for every property. It changes once a month, so an hour of cache is safe. */
+app.get("/demand", async (c) => {
+  const properties = await loadDemand(c.env);
+  if (Object.keys(properties).length) c.header("cache-control", "public, max-age=3600");
+  return c.json({ properties });
+});
+
 /** Daily counter; limits enforced loosely until Phase 3 defines tiers. */
 async function bumpUsage(env: Env, bucket: string, actor: string, limit: number): Promise<boolean> {
   const day = new Date().toISOString().slice(0, 10);
@@ -102,49 +111,8 @@ async function bumpUsage(env: Env, bucket: string, actor: string, limit: number)
   return (row?.n ?? 0) <= limit;
 }
 
-app.post("/remix", async (c) => {
-  const body = await c.req.json<{ propertyIds?: string[]; sessionKey?: string }>().catch(() => null);
-  const ids = (body?.propertyIds ?? []).slice(0, 4);
-  const actor = (body?.sessionKey ?? "anon").slice(0, 64);
-  if (ids.length < 2) return c.json({ error: "pick at least two properties" }, 400);
-  if (!c.env.ANTHROPIC_API_KEY) return c.json({ error: NOT_CONFIGURED }, 503);
-  if (!(await bumpUsage(c.env, "remix", actor, 20))) return c.json({ error: "daily remix limit reached" }, 429);
-
-  const props = (await loadLibrary(c.env)).filter((p) => ids.includes(p.id));
-  if (props.length < 2) return c.json({ error: "unknown properties" }, 400);
-
-  const model = c.env.AGENT_MODEL || DEFAULT_AGENT_MODEL;
-  const client = new Anthropic({ apiKey: c.env.ANTHROPIC_API_KEY, maxRetries: 1 });
-  let concept: string;
-  try {
-    const response = await client.beta.messages.create({
-      model,
-      max_tokens: 16000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      output_config: { effort: "low" },
-      system: "You are NostalDamus, a nostalgia-IP revival strategist. Blend the given properties into ONE original revival concept. Output markdown: a title line, a two-sentence logline, format, target audience, what to preserve from each source, what to modernize, and one risk. Be specific and concise. Never invent facts about the original properties beyond what is provided.",
-      messages: [{
-        role: "user",
-        content: JSON.stringify(props.map((p) => ({ name: p.name, year: p.year, category: p.category, genre: p.genre, readiness: p.revivalReadinessScore, description: p.briefDescription, preserve: p.preserve, update: p.update }))),
-      }],
-    });
-    if (response.stop_reason === "refusal") return c.json({ error: "The model declined this blend. Try different sources." }, 422);
-    concept = response.content.filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text").map((b) => b.text).join("\n").trim();
-  } catch (error) {
-    const status = error instanceof Anthropic.APIError ? error.status : undefined;
-    return c.json({ error: `model call failed (${status ?? "network"})` }, 502);
-  }
-
-  const id = crypto.randomUUID();
-  await c.env.DB.prepare(
-    "INSERT INTO remixes (id, property_ids, concept, model) VALUES (?, ?, ?, ?)",
-  ).bind(id, JSON.stringify(ids), concept, model).run();
-  return c.json({ id, concept, propertyIds: ids });
-});
-
 /**
- * Remix Studio: 2-4 source properties -> an original property's development
+ * Remix: 1 or 2 source properties -> an original property's development
  * pack. Streams Server-Sent Events: `started` (the share id), then `step` and
  * `result` per stage, then `done` or one `error`.
  */
@@ -159,10 +127,10 @@ app.post("/studio", async (c) => {
   const rawIds: unknown[] = Array.isArray(body?.propertyIds) ? body.propertyIds : [];
   const ids = [...new Set(rawIds.filter((x): x is string => typeof x === "string"))];
   // Reject, never truncate: a pack must use exactly the sources the user chose.
-  if (ids.length !== rawIds.length || ids.length > 4) return c.json({ error: "pick two to four distinct source properties" }, 400);
+  if (ids.length !== rawIds.length || ids.length > 2) return c.json({ error: "pick one or two distinct source properties" }, 400);
   const format = STUDIO_FORMATS.find((f) => f === body?.format) ?? "Streaming Series";
   const session = (typeof body?.sessionKey === "string" && body.sessionKey ? body.sessionKey : "anon").slice(0, 64);
-  if (ids.length < 2) return c.json({ error: "pick two to four source properties" }, 400);
+  if (ids.length < 1) return c.json({ error: "pick one or two source properties" }, 400);
   if (!c.env.ANTHROPIC_API_KEY) return c.json({ error: NOT_CONFIGURED }, 503);
 
   const sources = (await loadLibrary(c.env)).filter((p) => ids.includes(p.id));
@@ -370,17 +338,6 @@ app.get("/media/*", async (c) => {
   });
 });
 
-app.get("/remixes/:id", async (c) => {
-  const row = await c.env.DB.prepare("SELECT * FROM remixes WHERE id = ?").bind(c.req.param("id")).first();
-  if (!row) return c.json({ error: "not found" }, 404);
-  return c.json({ id: row.id, propertyIds: JSON.parse(String(row.property_ids)), concept: row.concept, createdAt: row.created_at });
-});
-
-/**
- * The Prophet search agent (POST /api/prophet). Kept apart from /api/agent/*,
- * which is the token-guarded Revival Watch API. Streams Server-Sent Events: one `step` per tool
- * call, then `answer`, then `done` (or a single `error`).
- */
 app.post("/prophet", async (c) => {
   if (!sameOriginJson(c.req.raw)) return c.json({ error: "forbidden" }, 403);
   const body = await c.req.json<{ message?: string; sessionKey?: string; history?: HistoryTurn[] }>().catch(() => null);
@@ -508,6 +465,17 @@ async function ledgerDue(env: Env, now: Date): Promise<boolean> {
 
 const CANONICAL = "https://nostalogic.cafecito-ai.com";
 
+/** Pages merged in December 2026. Shared links keep working and keep their property. */
+export function movedPage(url: URL): string | null {
+  const path = url.pathname.replace(/\/$/, "");
+  const id = url.searchParams.get("propertyId");
+  const known = id && /^[a-z0-9-]+$/.test(id) ? id : null;
+  if (path === "/analysis-tools") return `${url.origin}${known ? `/verdict/?id=${known}` : "/property-library/"}`;
+  if (path === "/market-intelligence") return `${url.origin}/property-library/`;
+  if (path === "/remix-lab") return `${url.origin}/studio/${known ? `?ids=${known}` : ""}`;
+  return null;
+}
+
 /** The Studio page with this pack's title, logline, and poster as its link preview. */
 async function studioPage(req: Request, env: Env, id: string): Promise<Response> {
   const page = await env.ASSETS.fetch(req);
@@ -526,6 +494,9 @@ async function studioPage(req: Request, env: Env, id: string): Promise<Response>
 export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
+    // The trend tracker lives at cafecito-ai.com/trends (also reachable on the
+    // subdomain); see worker/trends.ts for the paths it serves.
+    if (isTrendsPath(url.pathname)) return trendsRoute(req, env);
     // The subdomain is canonical. The old cafecito-ai.com/nostaldamus path
     // stays routed here purely so shared links keep working.
     if (url.hostname === "cafecito-ai.com") {
@@ -533,6 +504,8 @@ export default {
       return Response.redirect(`${CANONICAL}${rest}${url.search}`, 301);
     }
     if (url.pathname.startsWith("/api")) return app.fetch(req, env, ctx);
+    const moved = movedPage(url);
+    if (moved) return Response.redirect(moved, 301);
     const packId = url.searchParams.get("id") ?? "";
     if (url.pathname === "/studio/" && /^[0-9a-f-]{36}$/.test(packId)) return studioPage(req, env, packId);
     return env.ASSETS.fetch(req);
@@ -548,6 +521,7 @@ export default {
     const work = async () => {
       // Signals first, so the snapshot sees the freshest readings.
       console.log("signals", JSON.stringify(await runSignals(env, now)));
+      console.log("demand", JSON.stringify(await refreshDemand(env, now).catch((e) => String(e))));
       // A Studio run dies about 30 seconds after its browser disconnects
       // (request-scoped waitUntil). Close out runs that can no longer finish.
       // Runs that stopped before saving their art also leave unreachable images: delete them.

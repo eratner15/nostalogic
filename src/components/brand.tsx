@@ -2,8 +2,6 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-export { AskBar } from "./AskBar";
-
 /** Score bands shared by every surface: go / watch / hold. */
 export function scoreBand(score: number): { label: string; text: string; bar: string; ring: string } {
   if (score >= 78) return { label: "Go", text: "text-accent", bar: "bg-accent", ring: "border-accent/40" };
@@ -69,9 +67,8 @@ export function Footer() {
           </p>
         </div>
         <nav className="flex flex-wrap gap-x-5 gap-y-2 md:justify-end">
-          <Link href="/prophet-chat/" className="hover:text-foreground">Ask the Prophet</Link>
-          <Link href="/property-library/" className="hover:text-foreground">Library</Link>
-          <Link href="/market-intelligence/" className="hover:text-foreground">Market</Link>
+          <Link href="/property-library/" className="hover:text-foreground">Properties</Link>
+          <Link href="/track-record/" className="hover:text-foreground">Track record</Link>
           <Link href="/order-report/" className="hover:text-foreground">$199 Brief</Link>
           <a href="mailto:team@cafecito-ai.com" className="hover:text-foreground">team@cafecito-ai.com</a>
         </nav>

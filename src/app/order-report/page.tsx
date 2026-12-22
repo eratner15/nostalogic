@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, CheckCircle2, FileText, LockKeyhole } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,9 @@ type State =
 
 export default function OrderReport() {
   const [state, setState] = useState<State>({ phase: "idle" });
+  const [property, setProperty] = useState("");
+  // A verdict page links here with its property. Read after load: the page is static.
+  useEffect(() => setProperty((new URLSearchParams(window.location.search).get("property") ?? "").slice(0, 180)), []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -126,7 +129,7 @@ export default function OrderReport() {
             </label>
             <label className="block text-sm">
               <span className="mb-2 block text-muted-foreground">Property or franchise *</span>
-              <input required name="propertyName" maxLength={180} placeholder="Example: a film, series, game, toy, or music property" className="h-11 w-full rounded-md border border-border bg-background/70 px-3 outline-none placeholder:text-muted-foreground/60 focus:border-primary" />
+              <input required name="propertyName" value={property} onChange={(e) => setProperty(e.target.value)} maxLength={180} placeholder="Example: a film, series, game, toy, or music property" className="h-11 w-full rounded-md border border-border bg-background/70 px-3 outline-none placeholder:text-muted-foreground/60 focus:border-primary" />
             </label>
             <label className="block text-sm">
               <span className="mb-2 block text-muted-foreground">What decision are you trying to make? *</span>

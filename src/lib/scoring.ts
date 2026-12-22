@@ -57,6 +57,17 @@ export interface PropertyScore extends Property {
 export function currentYear(): number {
   return new Date().getUTCFullYear();
 }
+
+/**
+ * The year the window score is measured at, as a decimal that moves every day.
+ * Mid-2026 is exactly 2026. With a whole calendar year, every score fell at
+ * once on January 1 for no reason a buyer could defend.
+ */
+export function modelYear(now: Date = new Date()): number {
+  const y = now.getUTCFullYear();
+  const start = Date.UTC(y, 0, 1);
+  return y + (now.getTime() - start) / (Date.UTC(y + 1, 0, 1) - start) - 0.5;
+}
 export const PEAK_CHILDHOOD_AGE = 12;
 export const SWEET_SPOT_CENTER = 40;
 
@@ -64,24 +75,24 @@ export const CATEGORIES: PropertyCategory[] = ["Movie", "TV", "Music", "Video Ga
 export const TIMING_STAGES: TimingStage[] = ["Pre-Peak", "Sweet Spot", "Mature"];
 export const YEARS = [1993, 1994, 1995, 1996, 1997, 1998];
 
-export function getTargetAudienceAge(property: Pick<Property, "year">, atYear = currentYear()): number {
+export function getTargetAudienceAge(property: Pick<Property, "year">, atYear = modelYear()): number {
   return atYear - property.year + PEAK_CHILDHOOD_AGE;
 }
 
-export function getNostalgiaAlignment(property: Pick<Property, "year">, atYear = currentYear()): number {
+export function getNostalgiaAlignment(property: Pick<Property, "year">, atYear = modelYear()): number {
   const distance = Math.abs(getTargetAudienceAge(property, atYear) - SWEET_SPOT_CENTER);
   return Math.max(0, Math.round(100 - distance * 8));
 }
 
 export function getTimingStage(property: Pick<Property, "year">): TimingStage {
-  const age = getTargetAudienceAge(property);
+  const age = Math.round(getTargetAudienceAge(property));
   if (age < 35) return "Pre-Peak";
   if (age <= 45) return "Sweet Spot";
   return "Mature";
 }
 
 export function getLaunchWindow(property: Pick<Property, "year">): string {
-  const age = getTargetAudienceAge(property);
+  const age = Math.round(getTargetAudienceAge(property));
   const now = currentYear();
   if (age < 35) return `${now + (35 - age)}-${now + (38 - age)}`;
   if (age <= 45) return `${now}-${now + Math.max(1, 45 - age)}`;
@@ -90,7 +101,7 @@ export function getLaunchWindow(property: Pick<Property, "year">): string {
 
 export function getRevivalReadinessScore(
   property: Pick<Property, "year" | "socialBuzz" | "modernRelevance">,
-  atYear = currentYear(),
+  atYear = modelYear(),
 ): number {
   return Math.round(
     property.socialBuzz * 0.3 + getNostalgiaAlignment(property, atYear) * 0.4 + property.modernRelevance * 0.3,
@@ -121,7 +132,7 @@ export function scoreProperty(property: Property, index = 0): PropertyScore {
     revivalReadinessScore: getRevivalReadinessScore(property),
     riskScore: getRiskScore(property),
     timingStage: getTimingStage(property),
-    targetAudienceAge: getTargetAudienceAge(property),
+    targetAudienceAge: Math.round(getTargetAudienceAge(property)),
     launchWindow: getLaunchWindow(property),
     recommendation: getRecommendation(property),
   };
@@ -133,17 +144,4 @@ export function scoreAll(list: Property[]): PropertyScore[] {
     .map((property) => scoreProperty(property))
     .sort((a, b) => b.revivalReadinessScore - a.revivalReadinessScore || a.name.localeCompare(b.name))
     .map((property, index) => ({ ...property, rank: index + 1 }));
-}
-
-/** Readiness for each year 2020-2032, used by the nostalgia curve chart. */
-export function getNostalgiaCurve(property: Property) {
-  return Array.from({ length: 13 }, (_, index) => {
-    const year = 2020 + index;
-    return {
-      year,
-      age: getTargetAudienceAge(property, year),
-      alignment: getNostalgiaAlignment(property, year),
-      readiness: getRevivalReadinessScore(property, year),
-    };
-  });
 }

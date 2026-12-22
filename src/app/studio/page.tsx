@@ -101,7 +101,7 @@ function StudioContent() {
   const library = useLibrary();
   const packageId = params.get("id");
 
-  const initialIds = [...new Set((params.get("ids") ?? "").split(",").filter(Boolean))].slice(0, 4);
+  const initialIds = [...new Set((params.get("ids") ?? "").split(",").filter(Boolean))].slice(0, 2);
   const [sourceIds, setSourceIds] = useState<string[]>(initialIds.length ? initialIds : []);
   const [toAdd, setToAdd] = useState("");
   const [format, setFormat] = useState<string>(STUDIO_FORMATS.find((f) => f === params.get("format")) ?? "Streaming Series");
@@ -150,7 +150,7 @@ function StudioContent() {
   }, [packageId]);
 
   const generate = async () => {
-    if (sources.length < 2 || running) return;
+    if (sources.length < 1 || running) return;
     setRunning(true);
     setError(null);
     setParts(emptyParts);
@@ -211,9 +211,9 @@ function StudioContent() {
   return (
     <main className="mx-auto max-w-7xl px-4 py-10 md:px-6">
       <PageHeader
-        eyebrow="Remix Studio · development pack"
-        title={hasPackage && parts.concept ? parts.concept.title : "From remix to greenlight."}
-        lede={hasPackage && parts.concept ? parts.concept.logline : "Blend two to four library properties into an original property, then get what you need to decide whether to make it: a movie poster, a sizzle reel you can watch in a minute, and a greenlight verdict."}
+        eyebrow="Remix"
+        title={hasPackage && parts.concept ? parts.concept.title : "One idea, or two that collide."}
+        lede={hasPackage && parts.concept ? parts.concept.logline : "Pick one property to make an original successor. Add a second for a collision. You get a title, a one-line pitch, a poster and a verdict first; the sizzle reel and script follow."}
         aside={hasPackage ? (
           <div className="flex flex-wrap gap-2">
             {packageId && parts.verdict && !running && (
@@ -247,7 +247,7 @@ function StudioContent() {
       {!hasPackage && (
         <section className="scan-card mb-8 grid gap-6 p-6 lg:grid-cols-[1.3fr_1fr]">
           <div>
-            <p className="eyebrow">1 · Sources (2 to 4)</p>
+            <p className="eyebrow">{sources.length === 2 ? "A collision" : "Your property"}</p>
             <div className="mt-3 space-y-2">
               {sources.map((p) => (
                 <div key={p.id} className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2">
@@ -258,27 +258,27 @@ function StudioContent() {
                   <button onClick={() => setSourceIds((ids) => ids.filter((x) => x !== p.id))} aria-label={`Remove ${p.name}`} className="text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>
                 </div>
               ))}
-              {sources.length < 4 && (
+              {sources.length < 2 && (
                 <div className="flex gap-2">
                   <select value={toAdd} onChange={(e) => setToAdd(e.target.value)} className="field" aria-label="Add a source property">
-                    <option value="">Add a property…</option>
+                    <option value="">{sources.length ? "Add a second (optional)…" : "Pick a property…"}</option>
                     {[...available].sort((a, b) => a.name.localeCompare(b.name)).map((p) => <option key={p.id} value={p.id}>{p.name} ({p.year})</option>)}
                   </select>
                   <button disabled={!toAdd} onClick={() => { setSourceIds((ids) => [...ids.filter((id) => byId.has(id)), toAdd]); setToAdd(""); }} className="rounded border border-border px-3 text-muted-foreground hover:text-foreground disabled:opacity-40" aria-label="Add"><Plus className="h-4 w-4" /></button>
                 </div>
               )}
             </div>
-            <p className="mt-3 text-xs leading-5 text-muted-foreground">The result is a new property. It borrows mechanics and audience promises from the sources, never their names, characters, or songs.</p>
+            <p className="mt-3 text-xs leading-5 text-muted-foreground">The result is a new property. It borrows how a property works and what it promised its audience, never its names, characters, or songs.</p>
           </div>
           <div className="space-y-5">
             <div>
-              <p className="eyebrow">2 · Format</p>
+              <p className="eyebrow">Format</p>
               <select value={format} onChange={(e) => setFormat(e.target.value)} className="field mt-3" aria-label="Format">
                 {STUDIO_FORMATS.map((f) => <option key={f}>{f}</option>)}
               </select>
             </div>
-            <button onClick={generate} disabled={sources.length < 2} className="inline-flex h-12 w-full items-center justify-center gap-2 rounded bg-primary font-medium text-primary-foreground transition hover:bg-primary/90 disabled:opacity-40">
-              <Sparkles className="h-4 w-4" /> Build the pack
+            <button onClick={generate} disabled={sources.length < 1} className="inline-flex h-12 w-full items-center justify-center gap-2 rounded bg-primary font-medium text-primary-foreground transition hover:bg-primary/90 disabled:opacity-40">
+              <Sparkles className="h-4 w-4" /> {sources.length === 2 ? "Make the collision" : "Make the successor"}
             </button>
             <p className="text-xs leading-5 text-muted-foreground">Concept, script, sizzle shot list, poster and keyframes, verdict: about three to five minutes. Each step is saved as it finishes. Keep this tab open until the pack is done.</p>
           </div>
@@ -305,7 +305,7 @@ function StudioContent() {
       {error && (
         <div className="mb-8 flex items-start gap-3 rounded-md border border-primary/30 bg-primary/5 p-4 text-sm leading-6 text-muted-foreground">
           <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-          <p><span className="text-foreground">{error}</span> The deterministic pitch in the <Link href="/remix-lab/" className="text-primary hover:underline">Remix Lab</Link> works without the model.</p>
+          <p><span className="text-foreground">{error}</span> You can still read every <Link href="/property-library/" className="text-primary hover:underline">property verdict</Link>.</p>
         </div>
       )}
 
@@ -317,16 +317,16 @@ function StudioContent() {
       )}
 
       <div className="space-y-6">
-        {parts.sizzle && <SizzlePlayer sizzle={parts.sizzle} images={parts.art?.shotImages ?? parts.sizzle.shots.map(() => null)} artPending={running && !parts.art} />}
-        {parts.sizzle && !parts.art && running && (
-          <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin text-primary" /> Generating the poster and keyframes. The sizzle plays with text cards until they land.</p>
-        )}
         {parts.art?.note && <p className="text-xs text-muted-foreground">{parts.art.note}</p>}
         {(parts.art || parts.verdict) && (
           <div className={cn("grid gap-6", parts.art && parts.verdict && "lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]")}>
             {parts.art && <PosterView image={parts.art.posterImage} svg={parts.art.posterSvg} title={title} />}
             {parts.verdict && <VerdictView verdict={parts.verdict} />}
           </div>
+        )}
+        {parts.sizzle && <SizzlePlayer sizzle={parts.sizzle} images={parts.art?.shotImages ?? parts.sizzle.shots.map(() => null)} artPending={running && !parts.art} />}
+        {parts.sizzle && !parts.art && running && (
+          <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin text-primary" /> Generating the poster and keyframes. The sizzle plays with text cards until they land.</p>
         )}
         {parts.concept && <ConceptView concept={parts.concept} />}
         {parts.screenplay && (

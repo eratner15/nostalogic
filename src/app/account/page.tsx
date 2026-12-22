@@ -44,7 +44,7 @@ export default function Account() {
         })}
       </section>
       <Button asChild className="mt-6">
-        <Link href="/remix-lab">Open Remix Lab</Link>
+        <Link href="/property-library">See all properties</Link>
       </Button>
     </main>
   );

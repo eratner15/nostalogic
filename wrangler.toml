@@ -8,6 +8,9 @@ routes = [
   { pattern = "nostalogic.cafecito-ai.com", custom_domain = true },
   { pattern = "cafecito-ai.com/nostaldamus", zone_name = "cafecito-ai.com" },
   { pattern = "cafecito-ai.com/nostaldamus/*", zone_name = "cafecito-ai.com" },
+  # Zeitgeist trend tracker, public (worker/trends.ts).
+  { pattern = "cafecito-ai.com/trends", zone_name = "cafecito-ai.com" },
+  { pattern = "cafecito-ai.com/trends/*", zone_name = "cafecito-ai.com" },
 ]
 
 [assets]
