@@ -3,22 +3,24 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowUpRight } from "lucide-react";
+import { useAi } from "@/hooks/use-ai";
 import { cn } from "@/lib/utils";
 
-const navItems = [
-  { href: "/prophet-chat/", label: "Ask" },
-  { href: "/property-library/", label: "Library" },
-  { href: "/analysis-tools/", label: "Analysis" },
-  { href: "/remix-lab/", label: "Remix Lab" },
-  { href: "/studio/", label: "Studio" },
-  { href: "/market-intelligence/", label: "Market" },
+const always = [
+  { href: "/property-library/", label: "Properties" },
   { href: "/track-record/", label: "Track record" },
+];
+// These two need a model key, so they appear only when the Worker has one.
+const withAi = [
+  { href: "/studio/", label: "Remix" },
+  { href: "/prophet-chat/", label: "Ask" },
 ];
 
 const isActive = (pathname: string, href: string) => pathname.replace(/\/$/, "") === href.replace(/\/$/, "");
 
 export default function Navbar() {
   const pathname = usePathname() ?? "/";
+  const navItems = useAi() ? [...always, ...withAi] : always;
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur-xl">
@@ -31,7 +33,7 @@ export default function Navbar() {
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-1 lg:flex" aria-label="Primary">
+        <nav className="hidden items-center gap-1 sm:flex" aria-label="Primary">
           {navItems.map((item) => (
             <Link
               key={item.href}
@@ -54,7 +56,7 @@ export default function Navbar() {
         </Link>
       </div>
 
-      <nav className="flex gap-1 overflow-x-auto border-t border-border px-4 py-2 lg:hidden" aria-label="Primary mobile">
+      <nav className="flex gap-1 overflow-x-auto border-t border-border px-4 py-2 sm:hidden" aria-label="Primary mobile">
         {[...navItems, { href: "/order-report/", label: "$199 Brief" }].map((item) => (
           <Link
             key={item.href}

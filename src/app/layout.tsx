@@ -10,19 +10,19 @@ const sans = Inter({ subsets: ['latin'], variable: '--font-sans', display: 'swap
 const mono = IBM_Plex_Mono({ subsets: ['latin'], weight: ['400', '500', '600'], variable: '--font-mono', display: 'swap' });
 
 export const metadata: Metadata = {
-  title: 'NostalDamus | Revival Intelligence for Dormant IP',
-  description: 'Pressure-test dormant intellectual property before development spend. Ask the research agent, explore the live model, or order a $199 Revival Opportunity Brief.',
+  title: 'NostalDamus | Is it worth bringing back?',
+  description: 'Name a 1993-1998 film, show, game or toy. See whether its audience is growing or leaving, what a revival would run into, and what to consider instead.',
   openGraph: {
-    title: 'NostalDamus | Which dormant IP is worth reviving?',
-    description: 'A transparent decision model, a research agent over 120 scored properties, and a human-reviewed $199 opportunity brief.',
+    title: 'Is it worth bringing back?',
+    description: 'Eleven years of audience data and a clear verdict on 120 properties from 1993 to 1998.',
     type: 'website',
     url: 'https://nostalogic.cafecito-ai.com',
     images: [{ url: 'https://nostalogic.cafecito-ai.com/og.png', width: 1680, height: 945, alt: 'NostalDamus revival opportunity brief' }],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'NostalDamus | Which dormant IP is worth reviving?',
-    description: 'A transparent decision model and human-reviewed $199 opportunity brief.',
+    title: 'Is it worth bringing back?',
+    description: 'Eleven years of audience data and a clear verdict on 120 properties from 1993 to 1998.',
     images: ['https://nostalogic.cafecito-ai.com/og.png'],
   },
 };

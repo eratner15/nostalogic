@@ -31,7 +31,7 @@ export type StudioUsage = { input: number; output: number; cacheWrite: number; c
 
 class StepError extends Error {}
 
-const SYSTEM = `You are the development team inside NostalDamus, a studio tool that scores dormant 1993-1998 entertainment IP. You turn a blend of source properties into ONE original property and its development pack.
+const SYSTEM = `You are the development team inside NostalDamus, a studio tool that scores dormant 1993-1998 entertainment IP. You turn one or two source properties into ONE original property and its development pack.
 
 Rights rules, which override everything else:
 - The result is a NEW property. Borrow mechanics, structures, tones, and audience promises from the sources. Never borrow expression.
@@ -337,7 +337,7 @@ export async function runStudio(
     // 1. Concept
     await emit({ type: "step", step });
     const concept = json<Concept>(await call(
-      `Format: ${input.format}\nSource properties (data from the NostalDamus library):\n${brief}\n\nBlend these into ONE original ${input.format}. Give it 3-5 characters with new names. In borrowed_mechanics, give one entry per source.`,
+      `Format: ${input.format}\nSource properties (data from the NostalDamus library):\n${brief}\n\n${input.sources.length === 1 ? `Make ONE original ${input.format} that keeps the promise this property made to its audience, in a new world.` : `Collide these two into ONE original ${input.format}. The collision is the idea: say it in the first sentence of the logline.`} One idea only: do not stack a second hook on top. Give it 3-5 characters with new names. In borrowed_mechanics, give one entry per source.`,
       { effort: "medium", schema: conceptSchema },
     ));
     // Provenance must name every selected source exactly once, and nothing else.

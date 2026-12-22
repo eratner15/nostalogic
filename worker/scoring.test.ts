@@ -6,11 +6,11 @@ import {
   flagStates, trackSummary, MIN_RESOLVED_FOR_RATE, type Snapshot, type Outcome,
 } from "./scoring.ts";
 
-test("readiness matches the old fixed-2026 formula in 2026", () => {
+test("readiness matches the old fixed-2026 formula in mid-2026", () => {
   // Old code: fanAge = 2026 - year + 12; window = max(0, 100 - |fanAge-40|*8)
   const p = { social_buzz: 70, modern_relevance: 80, year: 1997 };
   const old = Math.round(70 * 0.3 + Math.max(0, 100 - Math.abs(2026 - 1997 + 12 - 40) * 8) * 0.4 + 80 * 0.3);
-  assert.equal(readiness(p, new Date("2026-10-08T00:00:00Z")), old);
+  assert.equal(readiness(p, new Date("2026-07-02T12:00:00Z")), old);
 });
 
 test("readiness moves with the year instead of freezing at 2026", () => {
@@ -152,7 +152,7 @@ test("denied outcomes are returned for the ledger but never hit", () => {
 });
 
 test("worker readiness matches the shared UI model", async () => {
-  const { getRevivalReadinessScore } = await import("../src/lib/scoring.ts");
+  const { getRevivalReadinessScore, modelYear } = await import("../src/lib/scoring.ts");
   const p = { year: 1997, social_buzz: 65, modern_relevance: 82 };
-  assert.equal(readiness(p, new Date("2026-10-08T00:00:00Z")), getRevivalReadinessScore({ year: 1997, socialBuzz: 65, modernRelevance: 82 }, 2026));
+  assert.equal(readiness(p, new Date("2026-10-08T00:00:00Z")), getRevivalReadinessScore({ year: 1997, socialBuzz: 65, modernRelevance: 82 }, modelYear(new Date("2026-10-08T00:00:00Z"))));
 });

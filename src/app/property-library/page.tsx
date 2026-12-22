@@ -1,215 +1,105 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, MessageSquareText, Search, X } from "lucide-react";
-import { Meter, PageHeader, ScoreBadge, riskBand } from "@/components/brand";
+import { ArrowDown, ArrowUp, Search } from "lucide-react";
+import { scoreBand, riskBand } from "@/components/brand";
+import { changeTone, verdictHref } from "@/components/verdict";
+import { useVerdicts, type Verdict } from "@/hooks/use-demand";
+import { percent, type Stance } from "@/lib/demand";
 import { cn } from "@/lib/utils";
-import { useLibrary } from "@/hooks/use-library";
-import { categories, getPropertiesFrom, years, type PropertyCategory, type TimingStage } from "@/services/property-data";
+import { categories, type PropertyCategory } from "@/services/property-data";
 
-type SortKey = "rank" | "name" | "year" | "score" | "risk";
+const columns = {
+  name: { label: "Property", from: (v: Verdict) => v.property.name },
+  score: { label: "Score", from: (v: Verdict) => v.property.revivalReadinessScore },
+  change: { label: "Audience, year on year", from: (v: Verdict) => v.demand?.change ?? -Infinity },
+  readers: { label: "Readers a month", from: (v: Verdict) => v.demand?.typical ?? -Infinity },
+  risk: { label: "Risk", from: (v: Verdict) => v.property.riskScore },
+};
+type Column = keyof typeof columns;
 
-const timingOptions: (TimingStage | "All")[] = ["All", "Pre-Peak", "Sweet Spot", "Mature"];
-const pageSize = 25;
+const stances: { value: Stance | "all"; label: string }[] = [
+  { value: "all", label: "Any audience" },
+  { value: "agree", label: "Score and audience agree" },
+  { value: "overlooked", label: "Growing, and overlooked" },
+  { value: "leaving", label: "Good score, shrinking audience" },
+];
 
 export default function PropertyLibrary() {
+  const { list, ready } = useVerdicts();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<PropertyCategory | "All">("All");
-  const [year, setYear] = useState("All");
-  const [timing, setTiming] = useState<TimingStage | "All">("All");
-  const [sortKey, setSortKey] = useState<SortKey>("score");
-  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
-  const [page, setPage] = useState(1);
-  const library = useLibrary();
-  const [history, setHistory] = useState<Record<string, number[]>>({});
-
-  useEffect(() => {
-    let alive = true;
-    fetch("/api/score-history")
-      .then((res) => (res.ok ? res.json() : {}))
-      .then((h) => { if (alive) setHistory(h); })
-      .catch(() => {});
-    return () => { alive = false; };
-  }, []);
+  const [stance, setStance] = useState<Stance | "all">("all");
+  const [sort, setSort] = useState<{ by: Column; up: boolean }>({ by: "score", up: false });
 
   const rows = useMemo(() => {
-    const filtered = getPropertiesFrom(library, { query, category, year, timing });
-    const direction = sortDirection === "asc" ? 1 : -1;
-    return [...filtered].sort((a, b) => {
-      if (sortKey === "name") return a.name.localeCompare(b.name) * direction;
-      if (sortKey === "year") return (a.year - b.year) * direction;
-      if (sortKey === "risk") return (a.riskScore - b.riskScore) * direction;
-      if (sortKey === "rank") return (a.rank - b.rank) * direction;
-      return (a.revivalReadinessScore - b.revivalReadinessScore) * direction;
-    });
-  }, [library, category, query, sortDirection, sortKey, timing, year]);
+    const q = query.trim().toLowerCase();
+    const from = columns[sort.by].from;
+    return list
+      .filter((v) => (category === "All" || v.property.category === category) && (stance === "all" || v.stance === stance) &&
+        (!q || `${v.property.name} ${v.property.genre} ${v.property.tags.join(" ")}`.toLowerCase().includes(q)))
+      .sort((a, b) => {
+        const x = from(a), y = from(b);
+        const order = typeof x === "string" ? x.localeCompare(String(y)) : x === y ? 0 : x < Number(y) ? -1 : 1;
+        return (sort.up ? order : -order) || a.property.name.localeCompare(b.property.name);
+      });
+  }, [list, query, category, stance, sort]);
 
-  useEffect(() => setPage(1), [category, query, sortKey, sortDirection, timing, year]);
-
-  const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
-  const visible = rows.slice((page - 1) * pageSize, page * pageSize);
-  const filtersActive = query || category !== "All" || year !== "All" || timing !== "All";
-
-  const handleSort = (key: SortKey) => {
-    if (key === sortKey) return setSortDirection(sortDirection === "asc" ? "desc" : "asc");
-    setSortKey(key);
-    setSortDirection(key === "name" || key === "rank" || key === "risk" ? "asc" : "desc");
-  };
-
-  // Hand the current view to the agent as a natural-language question.
-  const askAboutView = [
-    "Which of these should be revived first, and why:",
-    category !== "All" ? category : "all categories",
-    year !== "All" ? `from ${year}` : null,
-    timing !== "All" ? `in the ${timing} stage` : null,
-    query ? `matching "${query}"` : null,
-  ].filter(Boolean).join(" ");
-
-  const SortHeader = ({ k, label, className }: { k: SortKey; label: string; className?: string }) => (
-    <th className={cn("px-4 py-3 font-normal", className)}>
-      <button className={cn("inline-flex items-center gap-1 hover:text-foreground", sortKey === k && "text-foreground")} onClick={() => handleSort(k)}>
-        {label}
-        {sortKey === k && (sortDirection === "asc" ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />)}
+  const Head = ({ by, className }: { by: Column; className?: string }) => (
+    <th scope="col" aria-sort={sort.by === by ? (sort.up ? "ascending" : "descending") : "none"} className={cn("px-4 py-3 font-medium", className)}>
+      <button className="inline-flex items-center gap-1 hover:text-foreground" onClick={() => setSort((s) => (s.by === by ? { by, up: !s.up } : { by, up: by === "name" || by === "risk" }))}>
+        {columns[by].label}
+        {sort.by === by && (sort.up ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />)}
       </button>
     </th>
   );
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-10 md:px-6">
-      <PageHeader
-        eyebrow="The library"
-        title="Every property, scored and ranked."
-        lede="The full 1993-1998 corpus, ranked by Revival Readiness. Filter the shelf, open any title for the full analysis, or hand the current view to the Prophet."
-        aside={
-          <div className="grid grid-cols-2 gap-3 lg:w-80">
-            <div className="metric-tile">
-              <div className="font-mono text-3xl font-semibold">{rows.length}</div>
-              <div className="mt-1 text-xs text-muted-foreground">matching properties</div>
-            </div>
-            <div className="metric-tile">
-              <div className="font-mono text-3xl font-semibold text-accent">{rows.reduce((max, p) => Math.max(max, p.revivalReadinessScore), 0) || "-"}</div>
-              <div className="mt-1 text-xs text-muted-foreground">top readiness</div>
-            </div>
-          </div>
-        }
-      />
+    <main className="mx-auto max-w-6xl px-4 py-10 md:px-6">
+      <h1 className="display text-4xl md:text-5xl">All properties</h1>
+      <p className="mt-3 max-w-2xl leading-7 text-muted-foreground">120 names from 1993 to 1998. Sort by audience to see what the score misses.</p>
 
-      <section className="mb-4 grid gap-3 md:grid-cols-[1fr_170px_120px_150px]">
+      <div className="mt-8 grid gap-3 md:grid-cols-[1fr_190px_270px]">
         <label className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Title, genre, signal, or tag" className="field pl-9" aria-label="Search the library" />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name, genre or tag" className="field pl-9" aria-label="Search the properties" />
         </label>
-        <select value={category} onChange={(event) => setCategory(event.target.value as PropertyCategory | "All")} className="field" aria-label="Category">
-          {categories.map((item) => <option key={item} value={item}>{item === "All" ? "All categories" : item}</option>)}
+        <select value={category} onChange={(e) => setCategory(e.target.value as PropertyCategory | "All")} className="field" aria-label="Category">
+          {categories.map((c) => <option key={c} value={c}>{c === "All" ? "All categories" : c}</option>)}
         </select>
-        <select value={year} onChange={(event) => setYear(event.target.value)} className="field" aria-label="Year">
-          {years.map((item) => <option key={item} value={item}>{item === "All" ? "All years" : item}</option>)}
+        <select value={stance} onChange={(e) => setStance(e.target.value as Stance | "all")} className="field" aria-label="Audience">
+          {stances.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
         </select>
-        <select value={timing} onChange={(event) => setTiming(event.target.value as TimingStage | "All")} className="field" aria-label="Timing stage">
-          {timingOptions.map((item) => <option key={item} value={item}>{item === "All" ? "Any timing" : item}</option>)}
-        </select>
-      </section>
-
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          {filtersActive ? (
-            <button
-              onClick={() => { setQuery(""); setCategory("All"); setYear("All"); setTiming("All"); }}
-              className="chip transition hover:text-foreground"
-            >
-              <X className="h-3 w-3" /> Clear filters
-            </button>
-          ) : (
-            <span className="text-xs text-muted-foreground">Showing the whole shelf.</span>
-          )}
-        </div>
-        <Link href={`/prophet-chat/?q=${encodeURIComponent(askAboutView)}`} className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:text-foreground">
-          <MessageSquareText className="h-4 w-4" /> Ask the Prophet about this view
-        </Link>
       </div>
 
-      <section className="scan-card overflow-hidden">
-        <div className="overflow-x-auto">
+      {!ready ? <p className="py-16 text-muted-foreground">Loading the verdicts…</p> : (
+        <div className="mt-6 overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-border font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
-              <tr>
-                <SortHeader k="rank" label="#" className="w-14" />
-                <SortHeader k="name" label="Property" />
-                <SortHeader k="year" label="Year" className="hidden sm:table-cell" />
-                <SortHeader k="score" label="Readiness" />
-                <SortHeader k="risk" label="Risk" className="hidden md:table-cell" />
-                <th className="hidden px-4 py-3 font-normal lg:table-cell">Timing</th>
-                <th className="hidden px-4 py-3 font-normal xl:table-cell">Current signal</th>
-              </tr>
+            <thead className="border-b border-border text-muted-foreground">
+              <tr><Head by="name" className="pl-0" /><Head by="score" /><Head by="change" /><Head by="readers" className="hidden md:table-cell" /><Head by="risk" className="hidden sm:table-cell" /></tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {visible.map((property) => {
-                const risk = riskBand(property.riskScore);
+              {rows.map(({ property: p, demand: d }) => {
+                const band = scoreBand(p.revivalReadinessScore);
                 return (
-                  <tr key={property.id} className="group align-top transition hover:bg-muted/30">
-                    <td className="px-4 py-4 font-mono text-xs text-muted-foreground">{property.rank}</td>
-                    <td className="px-4 py-4">
-                      <Link href={`/analysis-tools/?propertyId=${property.id}`} className="font-medium text-foreground group-hover:text-primary">
-                        {property.name}
-                      </Link>
-                      <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                        <span className="chip py-0">{property.category}</span>
-                        <span className="sm:hidden">{property.year}</span>
-                        <span className="hidden md:inline">{property.genre}</span>
-                      </div>
-                      <p className="mt-2 hidden max-w-xl text-xs leading-5 text-muted-foreground md:block">{property.briefDescription}</p>
+                  <tr key={p.id} className="group">
+                    <td className="py-3 pr-4">
+                      <Link href={verdictHref(p.id)} className="font-medium text-foreground group-hover:text-primary">{p.name}</Link>
+                      <span className="block text-xs text-muted-foreground">{p.category}, {p.year}</span>
                     </td>
-                    <td className="hidden px-4 py-4 font-mono text-muted-foreground sm:table-cell">{property.year}</td>
-                    <td className="px-4 py-4"><ScoreBadge score={property.revivalReadinessScore} size="sm" /><Sparkline points={history[property.id]} /></td>
-                    <td className="hidden px-4 py-4 md:table-cell">
-                      <span className={cn("font-mono font-semibold", risk.text)}>{property.riskScore}</span>
-                      <Meter value={property.riskScore} tone={risk.bar} className="mt-1.5 w-12" />
-                    </td>
-                    <td className="hidden px-4 py-4 text-xs text-muted-foreground lg:table-cell">{property.timingStage}</td>
-                    <td className="hidden max-w-xs px-4 py-4 text-xs leading-5 text-muted-foreground xl:table-cell">{property.currentSignal}</td>
+                    <td className="px-4 py-3 font-mono tabular-nums"><span className={cn("font-semibold", band.text)}>{p.revivalReadinessScore}</span> <span className="text-xs text-muted-foreground">{band.label}</span></td>
+                    <td className={cn("px-4 py-3 font-mono tabular-nums", d ? changeTone(d.change) : "text-muted-foreground")}>{d ? percent(d.change) : "No data"}</td>
+                    <td className="hidden px-4 py-3 font-mono tabular-nums text-muted-foreground md:table-cell">{d ? d.typical.toLocaleString("en-US") : ""}</td>
+                    <td className={cn("hidden px-4 py-3 font-mono tabular-nums sm:table-cell", riskBand(p.riskScore).text)}>{p.riskScore}</td>
                   </tr>
                 );
               })}
-              {visible.length === 0 && (
-                <tr>
-                  <td colSpan={7} className="px-4 py-12 text-center text-muted-foreground">
-                    Nothing on the shelf matches. <Link href={`/prophet-chat/?q=${encodeURIComponent(query || "What is closest to what I am looking for?")}`} className="text-primary hover:underline">Ask the Prophet</Link> instead.
-                  </td>
-                </tr>
-              )}
             </tbody>
           </table>
+          {!rows.length && <p className="py-12 text-muted-foreground">Nothing matches. <Link href={`/order-report/?property=${encodeURIComponent(query)}`} className="text-primary hover:underline">Request a brief on something new</Link>.</p>}
         </div>
-        <div className="flex flex-col gap-3 border-t border-border p-4 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-          <span>
-            {rows.length ? (page - 1) * pageSize + 1 : 0}-{Math.min(page * pageSize, rows.length)} of <span className="text-foreground">{rows.length}</span>
-          </span>
-          <div className="flex items-center gap-2">
-            <button className="rounded border border-border px-3 py-1.5 text-xs hover:text-foreground disabled:opacity-40" disabled={page === 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>Previous</button>
-            <span className="min-w-20 text-center font-mono text-xs">{page} / {totalPages}</span>
-            <button className="rounded border border-border px-3 py-1.5 text-xs hover:text-foreground disabled:opacity-40" disabled={page === totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))}>Next</button>
-          </div>
-        </div>
-      </section>
+      )}
     </main>
-  );
-}
-
-/** Weekly snapshot scores, oldest first. Hidden until there are two weeks to compare. */
-function Sparkline({ points }: { points?: number[] }) {
-  if (!points || points.length < 2) return null;
-  const w = 64, h = 16, lo = Math.min(...points) - 2, hi = Math.max(...points) + 2;
-  const xy = points.map((v, i) => `${(i / (points.length - 1)) * w},${h - ((v - lo) / (hi - lo)) * h}`).join(" ");
-  const delta = points[points.length - 1] - points[0];
-  return (
-    <span className="mt-2 flex items-center gap-1.5" title={`Weekly scores: ${points.join(", ")}`}>
-      <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-label={`Score history ${points.join(", ")}`}>
-        <polyline points={xy} fill="none" stroke="currentColor" strokeWidth="1.25" className="text-muted-foreground" />
-      </svg>
-      <span className={cn("font-mono text-[11px]", delta > 0 ? "text-accent" : delta < 0 ? "text-destructive" : "text-muted-foreground")}>
-        {delta > 0 ? "+" : ""}{delta}
-      </span>
-    </span>
   );
 }

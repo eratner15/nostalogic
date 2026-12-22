@@ -6,10 +6,10 @@
  * the score, not a constant, and buzz can come from live signals (rubric r3).
  */
 
-import { getNostalgiaAlignment, getRevivalReadinessScore } from "../src/lib/scoring.ts";
+import { getNostalgiaAlignment, getRevivalReadinessScore, modelYear } from "../src/lib/scoring.ts";
 
 export { PEAK_CHILDHOOD_AGE, SWEET_SPOT_CENTER } from "../src/lib/scoring.ts";
-export const RUBRIC_SIGNALS = "r3-signals-2026-10";
+export const RUBRIC_SIGNALS = "r3.1-signals-2026-12";
 /** r3 does not start until this many properties have signal coverage. */
 export const MIN_BUZZ_COVERAGE = 30;
 
@@ -19,7 +19,7 @@ export const FLAG_WINDOW_MONTHS = 24;
 /** The track record hides the hit rate until this many calls resolve. */
 export const MIN_RESOLVED_FOR_RATE = 20;
 
-/** Delegates to the shared model in src/lib/scoring.ts, so the ledger, the API and the UI agree. */
+/** asOfYear is a modelYear(). Delegates to the shared model in src/lib/scoring.ts, so the ledger, the API and the UI agree. */
 export function windowAlignment(year: number, asOfYear: number): number {
   return getNostalgiaAlignment({ year }, asOfYear);
 }
@@ -30,7 +30,7 @@ export function readiness(
 ): number {
   return getRevivalReadinessScore(
     { year: p.year, socialBuzz: p.social_buzz, modernRelevance: p.modern_relevance },
-    asOf.getUTCFullYear(),
+    modelYear(asOf),
   );
 }
 

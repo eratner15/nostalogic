@@ -1,5 +1,16 @@
 # STATUS - NostalDamus
 
+## Buyer verdicts (2026-12-22, PR #16, LIVE)
+- One question for buyers: is it worth bringing back? /verdict/?id= leads with
+  monthly Wikipedia readership since 2015 (D1 demand_monthly, refreshed by the
+  hourly cron), then the score. Properties replaces Library, Analysis and Market;
+  Remix replaces Remix Lab and Studio and takes one or two sources.
+- Ask and Remix stay hidden until ANTHROPIC_API_KEY is set. NEEDS EVAN: the key
+  saved in the cloud environment was rejected by Anthropic as invalid.
+- /trends lives on this Worker. Deploy only from a branch that has worker/trends.ts.
+- Open question: the buzz part of the score compares recent weeks, so a holiday
+  can lift a score. A year-on-year buzz input would fix it (rubric change).
+
 Updated 2026-10-08 (agent search + design overhaul, branch claude/agent-search-overhaul)
 
 ## Agent search + design overhaul (2026-10-08)

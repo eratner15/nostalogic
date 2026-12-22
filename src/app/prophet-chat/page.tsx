@@ -305,7 +305,7 @@ function Citation({ id, lookup }: { id: string; lookup: Lookup }) {
   if (!property) return <span className="chip">{id}</span>;
   const band = scoreBand(property.revivalReadinessScore);
   return (
-    <Link href={`/analysis-tools/?propertyId=${id}`} className="chip transition hover:border-primary/50 hover:text-foreground">
+    <Link href={`/verdict/?id=${id}`} className="chip transition hover:border-primary/50 hover:text-foreground">
       {property.name}
       <span className={cn("font-semibold", band.text)}>{property.revivalReadinessScore}</span>
     </Link>
@@ -319,7 +319,7 @@ function inline(text: string, lookup: Lookup): ReactNode[] {
     if (cite) {
       const property = lookup.get(cite[1]);
       return property ? (
-        <Link key={index} href={`/analysis-tools/?propertyId=${cite[1]}`} className="mx-0.5 align-baseline font-mono text-[11px] text-primary hover:underline">
+        <Link key={index} href={`/verdict/?id=${cite[1]}`} className="mx-0.5 align-baseline font-mono text-[11px] text-primary hover:underline">
           [{property.revivalReadinessScore}]
         </Link>
       ) : null;
